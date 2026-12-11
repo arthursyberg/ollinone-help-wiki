@@ -9,6 +9,7 @@ import (
 	"encoding/base32"
 	"encoding/binary"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"io/fs"
 	"net/http"
@@ -375,10 +376,18 @@ func continueToHelp(t *testing.T, c *harness.Client, request string) (*harness.R
 func errorCode(t *testing.T, r *harness.Response) string {
 	t.Helper()
 	var body struct {
-		Error string `json:"error"`
+		Error json.RawMessage `json:"error"`
 	}
 	r.JSON(t, &body)
-	return body.Error
+	var asObj struct {
+		Code string `json:"code"`
+	}
+	if json.Unmarshal(body.Error, &asObj) == nil && asObj.Code != "" {
+		return asObj.Code
+	}
+	var asStr string
+	_ = json.Unmarshal(body.Error, &asStr)
+	return asStr
 }
 
 func wantStatus(t *testing.T, what string, r *harness.Response, status int) {
