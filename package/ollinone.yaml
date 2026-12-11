@@ -1,0 +1,38 @@
+id: fyi.ollinone.helpwiki
+name: Help Wiki
+version: 1.0.0
+license: MIT
+author: OllinOne
+description: OllinOne's own help, for everyone on your Hub and for anyone making an App.
+icon: icon.png
+screenshots:
+  - screenshots/contents.png
+category: help
+dataVersion: 1
+
+images:
+  - name: web
+    image: "{{IMAGE}}"
+    web: true
+
+web:
+  address: help
+  port: 8080
+  healthCheck: /healthz
+
+needs:
+  secrets:
+    - name: session-key
+
+oidc:
+  redirectPaths:
+    - /auth/callback
+
+notices:
+  endpoint: /ollinone/notices
+
+sisterApp:
+  id: fyi.ollinone.helpwiki.mobile
+  stores:
+    appStore: https://apps.apple.com/app/id0000000000
+    playStore: https://play.google.com/store/apps/details?id=fyi.ollinone.helpwiki.mobile

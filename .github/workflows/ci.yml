@@ -1,0 +1,29 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Run Go vet
+        run: go vet ./...
+
+      - name: Run Go tests
+        run: go test -race ./...
+
+      - name: Check App Package
+        run: |
+          tmp="$(mktemp -d)"
+          cp -R package/. "$tmp/"
+          sed -i 's|{{IMAGE}}|ghcr.io/arthursyberg/ollinone-help-wiki@sha256:0000000000000000000000000000000000000000000000000000000000000000|' "$tmp/ollinone.yaml"
+          go run github.com/arthursyberg/OllinOne/cmd/ollinone-package-check@20ccc5e7323c "$tmp"

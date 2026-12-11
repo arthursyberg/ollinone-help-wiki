@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{.Page.Title}} — Help Wiki</title>
+  <style>{{.CSS}}</style>
+</head>
+<body>
+  <header>
+    <nav aria-label="Breadcrumb">
+      <a href="/">Help Wiki</a>
+    </nav>
+  </header>
+  <main>
+    <article>
+      {{.Page.HTML}}
+    </article>
+  </main>
+  <footer>
+    <p>Checked Release: {{.Page.Release}}</p>
+  </footer>
+</body>
+</html>

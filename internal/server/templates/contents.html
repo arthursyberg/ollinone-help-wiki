@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Help Wiki</title>
+  <style>{{.CSS}}</style>
+</head>
+<body>
+  <header>
+    <h1>Help Wiki</h1>
+  </header>
+  <main>
+    <nav aria-label="Help Pages">
+      {{range .Groups}}
+      <section>
+        <h2>{{.Name}}</h2>
+        <ul>
+          {{range .Pages}}
+          <li><a href="/{{.Slug}}">{{.Title}}</a></li>
+          {{end}}
+        </ul>
+      </section>
+      {{end}}
+    </nav>
+  </main>
+</body>
+</html>
