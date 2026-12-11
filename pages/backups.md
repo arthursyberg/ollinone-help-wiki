@@ -2,7 +2,7 @@
 title: Backups
 group: For Admins
 order: 9
-release: 2026.12.0
+release: 0.1.1
 ---
 
 # Backups
@@ -21,6 +21,6 @@ Every week, the Hub runs a **Test Restore**: it checks each Backup Destination's
 
 ## Restoring an App
 
-To restore a single App to an earlier backup, open **Backups**, choose the snapshot, and select the App to restore. Restoring a backup never brings back a User removed by **User Deletion** (see [Users](users.md)).
+To put one App back as it was, open **Backups**, pick a backup under **Backups on the Hub's disk**, choose the App and select **Restore this App**. Restoring a backup never brings back a User removed by **User Deletion** (see [Users](users.md)).
 
 If the whole machine fails and you need to restore onto a fresh **Core**, see **Hub Restore** in [When something breaks](when-something-breaks.md).

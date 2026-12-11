@@ -2,11 +2,11 @@ import {authorize, revoke} from 'react-native-app-auth';
 import * as Keychain from 'react-native-keychain';
 import {
   OIDC_CLIENT_ID,
-  OIDC_REDIRECT_URI,
   signInWithHub,
   signOutFromHub,
 } from '../src/auth';
 import {loadSession} from '../src/storage';
+import {idTokenWith} from '../testing/idToken';
 
 jest.mock('react-native-app-auth', () => ({
   authorize: jest.fn(),
@@ -39,20 +39,19 @@ describe('OIDC + PKCE sign-in and sign-out', () => {
       accessToken: 'access-abc',
       refreshToken: 'refresh-xyz',
       accessTokenExpirationDate: '2026-12-12T00:00:00Z',
-      tokenAdditionalParameters: {
-        app_url: 'https://help.hub.example.com',
-      },
+      idToken: idTokenWith({app_url: 'https://help.example.com'}),
     });
 
     const result = await signInWithHub('https://hub.example.com');
 
     expect(authorize).toHaveBeenCalledWith(
       expect.objectContaining({
-        issuer: 'https://hub.example.com',
+        issuer: 'https://hub.example.com/oidc',
         clientId: OIDC_CLIENT_ID,
-        redirectUrl: OIDC_REDIRECT_URI,
+        redirectUrl: 'fyi.ollinone.helpwiki.mobile:/signed-in',
         usePKCE: true,
-        scopes: ['openid', 'offline_access'],
+        scopes: ['openid', 'profile', 'offline_access'],
+        additionalParameters: {device_name: 'iPhone'},
       }),
     );
 
@@ -62,7 +61,7 @@ describe('OIDC + PKCE sign-in and sign-out', () => {
       session: {
         hubUrl: 'https://hub.example.com',
         appId: 'fyi.ollinone.helpwiki',
-        appUrl: 'https://help.hub.example.com',
+        appUrl: 'https://help.example.com',
         refreshToken: 'refresh-xyz',
       },
     });
@@ -70,7 +69,7 @@ describe('OIDC + PKCE sign-in and sign-out', () => {
     expect(await loadSession()).toEqual({
       hubUrl: 'https://hub.example.com',
       appId: 'fyi.ollinone.helpwiki',
-      appUrl: 'https://help.hub.example.com',
+      appUrl: 'https://help.example.com',
       refreshToken: 'refresh-xyz',
     });
   });
@@ -88,6 +87,24 @@ describe('OIDC + PKCE sign-in and sign-out', () => {
     }
   });
 
+  it('refuses a sign-in that does not say where the App is', async () => {
+    for (const idToken of [
+      undefined,
+      'not a token',
+      idTokenWith({}),
+      idTokenWith({app_url: 'help.example.com'}),
+    ]) {
+      (authorize as jest.Mock).mockResolvedValueOnce({
+        accessToken: 'access-abc',
+        refreshToken: 'refresh-xyz',
+        idToken,
+      });
+      const result = await signInWithHub('https://hub.example.com');
+      expect(result.ok).toBe(false);
+    }
+    expect(await loadSession()).toBeNull();
+  });
+
   it('returns an error when the user cancels or OIDC fails', async () => {
     (authorize as jest.Mock).mockRejectedValueOnce(new Error('User cancelled'));
 
@@ -102,6 +119,7 @@ describe('OIDC + PKCE sign-in and sign-out', () => {
     (authorize as jest.Mock).mockResolvedValueOnce({
       accessToken: 'access-abc',
       refreshToken: 'refresh-xyz',
+      idToken: idTokenWith({app_url: 'https://help.example.com'}),
     });
     const signedIn = await signInWithHub('https://hub.example.com');
     expect(signedIn.ok).toBe(true);
@@ -114,7 +132,7 @@ describe('OIDC + PKCE sign-in and sign-out', () => {
 
     expect(revoke).toHaveBeenCalledWith(
       expect.objectContaining({
-        issuer: 'https://hub.example.com',
+        issuer: 'https://hub.example.com/oidc',
         clientId: OIDC_CLIENT_ID,
       }),
       expect.objectContaining({
@@ -126,7 +144,7 @@ describe('OIDC + PKCE sign-in and sign-out', () => {
     expect(nextSession).toEqual({
       hubUrl: 'https://hub.example.com',
       appId: 'fyi.ollinone.helpwiki',
-      appUrl: undefined,
+      appUrl: 'https://help.example.com',
       refreshToken: undefined,
     });
   });

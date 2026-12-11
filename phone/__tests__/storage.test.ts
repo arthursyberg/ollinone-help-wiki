@@ -31,7 +31,7 @@ describe('Keychain session storage', () => {
     const session: SisterSession = {
       hubUrl: 'https://hub.example.com',
       appId: 'fyi.ollinone.helpwiki',
-      appUrl: 'https://help.hub.example.com',
+      appUrl: 'https://help.example.com',
       refreshToken: 'refresh-123',
     };
 
@@ -60,7 +60,7 @@ describe('Keychain session storage', () => {
     await saveSession({
       hubUrl: 'https://hub.example.com',
       appId: 'fyi.ollinone.helpwiki',
-      appUrl: 'https://help.hub.example.com',
+      appUrl: 'https://help.example.com',
       refreshToken: 'refresh-123',
     });
 
@@ -70,7 +70,7 @@ describe('Keychain session storage', () => {
     expect(loaded).toEqual({
       hubUrl: 'https://hub.example.com',
       appId: 'fyi.ollinone.helpwiki',
-      appUrl: 'https://help.hub.example.com',
+      appUrl: 'https://help.example.com',
       refreshToken: undefined,
     });
   });

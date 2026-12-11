@@ -54,10 +54,16 @@ export async function syncHelpPages(
   }
 
   const activeSession = refreshResult.session;
-  const baseUrl = (activeSession.appUrl ?? activeSession.hubUrl).replace(
-    /\/+$/,
-    '',
-  );
+  if (!activeSession.appUrl) {
+    // Never fall back to another address: it would be handed the access token.
+    return {
+      status: 'offline',
+      message: 'Your Hub did not say where Help Wiki is. Try again later.',
+      savedCopy: existingCopy,
+      session: activeSession,
+    };
+  }
+  const baseUrl = activeSession.appUrl.replace(/\/+$/, '');
   const headers: Record<string, string> = {
     Authorization: `Bearer ${refreshResult.accessToken}`,
   };

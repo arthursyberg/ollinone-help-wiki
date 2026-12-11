@@ -2,7 +2,7 @@
 title: Publish and update your App
 group: For App Authors
 order: 15
-release: 2026.12.0
+release: 0.1.1
 ---
 
 # Publish and update your App

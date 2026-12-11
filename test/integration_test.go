@@ -133,40 +133,15 @@ func TestUnauthenticatedRequestsRefuseContent(t *testing.T) {
 		http.Header{"Authorization": {"Bearer bogus-token"}})
 	wantStatus(t, "invalid bearer on /phone/pages", r, http.StatusUnauthorized)
 
-	// Paired Sister App fetches /phone/pages and loses access when disconnected.
-	pairResp := bo.Post("/api/v1/apps/"+appID+"/pairing", nil)
-	wantStatus(t, "create pairing code", pairResp, http.StatusCreated)
-	var code struct {
-		Code string `json:"code"`
-		Hub  string `json:"hub"`
+	// The Sister App signs in at the Hub, fetches /phone/pages at the address
+	// the Hub gives it, and loses access when disconnected.
+	phone := signInOnPhone(t, hub, bo, "Bo's phone")
+	if phone.appURL != helpURL {
+		t.Fatalf("the ID token says the App is at %q, want %s", phone.appURL, helpURL)
 	}
-	pairResp.JSON(t, &code)
 
-	phone := hub.Client(t)
-	paired := phone.DoURL(http.MethodPost, code.Hub+"/api/v1/pairing",
-		map[string]string{"code": code.Code, "device": "Bo's phone"})
-	wantStatus(t, "pair phone", paired, http.StatusOK)
-	var p struct {
-		DeviceID     int64  `json:"deviceId"`
-		Issuer       string `json:"issuer"`
-		ClientID     string `json:"clientId"`
-		RefreshToken string `json:"refreshToken"`
-	}
-	paired.JSON(t, &p)
-
-	tokResp := phone.PostForm(p.Issuer+"/oauth/token", url.Values{
-		"grant_type":    {"refresh_token"},
-		"refresh_token": {p.RefreshToken},
-		"client_id":     {p.ClientID},
-	})
-	wantStatus(t, "phone token refresh", tokResp, http.StatusOK)
-	var tokens struct {
-		AccessToken string `json:"access_token"`
-	}
-	tokResp.JSON(t, &tokens)
-
-	pagesResp := phone.DoURLWithHeaders(http.MethodGet, helpURL+"/phone/pages", nil,
-		http.Header{"Authorization": {"Bearer " + tokens.AccessToken}})
+	pagesResp := phone.http.DoURLWithHeaders(http.MethodGet, phone.appURL+"/phone/pages", nil,
+		http.Header{"Authorization": {"Bearer " + phone.accessToken}})
 	wantStatus(t, "paired phone /phone/pages", pagesResp, http.StatusOK)
 	var pages struct {
 		Pages []struct {
@@ -178,9 +153,9 @@ func TestUnauthenticatedRequestsRefuseContent(t *testing.T) {
 		t.Fatal("/phone/pages returned 0 pages")
 	}
 
-	wantStatus(t, "disconnect phone", bo.Do(http.MethodDelete, "/api/v1/me/devices/"+itoa(p.DeviceID), nil), http.StatusNoContent)
-	revoked := phone.DoURLWithHeaders(http.MethodGet, helpURL+"/phone/pages", nil,
-		http.Header{"Authorization": {"Bearer " + tokens.AccessToken}})
+	wantStatus(t, "disconnect phone", bo.Do(http.MethodDelete, "/api/v1/me/devices/"+itoa(phone.deviceID), nil), http.StatusNoContent)
+	revoked := phone.http.DoURLWithHeaders(http.MethodGet, helpURL+"/phone/pages", nil,
+		http.Header{"Authorization": {"Bearer " + phone.accessToken}})
 	wantStatus(t, "disconnected phone /phone/pages", revoked, http.StatusUnauthorized)
 }
 

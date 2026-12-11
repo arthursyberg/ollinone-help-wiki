@@ -2,7 +2,7 @@
 title: The Shop
 group: For Admins
 order: 5
-release: 2026.12.0
+release: 0.1.1
 ---
 
 # The Shop
