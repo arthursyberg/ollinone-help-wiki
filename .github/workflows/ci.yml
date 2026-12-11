@@ -39,7 +39,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: arthursyberg/OllinOne
-          ref: 20ccc5e7323c
+          ref: 20ccc5e7323c83fbc321d0a32b405fa432122087
           path: ollinone
 
       - uses: actions/setup-go@v5
