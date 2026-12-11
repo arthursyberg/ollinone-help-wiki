@@ -23,22 +23,36 @@ type mockAuthCode struct {
 	Subject       string
 }
 
+type mockIntrospectionToken struct {
+	Active   bool
+	ClientID string
+}
+
 type mockOIDCProvider struct {
 	Server *httptest.Server
 
-	mu            sync.Mutex
-	key           *rsa.PrivateKey
-	signer        jose.Signer
-	clientID      string
-	subject       string
-	authRequests  []url.Values
-	codes         map[string]mockAuthCode
-	refreshTokens map[string]string // token -> subject
-	revokedTokens []string
-	refreshCount  int
-	tamperNonce   string
-	failRefresh   bool
-	seq           int
+	mu                        sync.Mutex
+	key                       *rsa.PrivateKey
+	signer                    jose.Signer
+	clientID                  string
+	subject                   string
+	authRequests              []url.Values
+	codes                     map[string]mockAuthCode
+	refreshTokens             map[string]string // token -> subject
+	revokedTokens             []string
+	refreshCount              int
+	tamperNonce               string
+	failRefresh               bool
+	seq                       int
+	introspectionTokens       map[string]mockIntrospectionToken
+	introspectCalls           int
+	lastIntrospectBasicUser   string
+	lastIntrospectBasicPass   string
+	lastIntrospectBasicOK     bool
+	introspectStatus          int
+	introspectRawBody         string
+	omitIntrospectionEndpoint bool
+	failDiscovery             bool
 }
 
 func newMockOIDCProvider(t *testing.T, clientID, subject string) *mockOIDCProvider {
@@ -59,12 +73,13 @@ func newMockOIDCProvider(t *testing.T, clientID, subject string) *mockOIDCProvid
 	}
 
 	p := &mockOIDCProvider{
-		key:           key,
-		signer:        signer,
-		clientID:      clientID,
-		subject:       subject,
-		codes:         make(map[string]mockAuthCode),
-		refreshTokens: make(map[string]string),
+		key:                 key,
+		signer:              signer,
+		clientID:            clientID,
+		subject:             subject,
+		codes:               make(map[string]mockAuthCode),
+		refreshTokens:       make(map[string]string),
+		introspectionTokens: make(map[string]mockIntrospectionToken),
 	}
 
 	mux := http.NewServeMux()
@@ -73,6 +88,7 @@ func newMockOIDCProvider(t *testing.T, clientID, subject string) *mockOIDCProvid
 	mux.HandleFunc("GET /authorize", p.handleAuthorize)
 	mux.HandleFunc("POST /token", p.handleToken)
 	mux.HandleFunc("POST /revoke", p.handleRevoke)
+	mux.HandleFunc("POST /introspect", p.handleIntrospect)
 
 	p.Server = httptest.NewServer(mux)
 	t.Cleanup(p.Server.Close)
@@ -80,8 +96,16 @@ func newMockOIDCProvider(t *testing.T, clientID, subject string) *mockOIDCProvid
 }
 
 func (p *mockOIDCProvider) handleDiscovery(w http.ResponseWriter, _ *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(map[string]any{
+	p.mu.Lock()
+	fail := p.failDiscovery
+	omitIntrospect := p.omitIntrospectionEndpoint
+	p.mu.Unlock()
+	if fail {
+		http.Error(w, "discovery failed", http.StatusInternalServerError)
+		return
+	}
+
+	doc := map[string]any{
 		"issuer":                                p.Server.URL,
 		"authorization_endpoint":                p.Server.URL + "/authorize",
 		"token_endpoint":                        p.Server.URL + "/token",
@@ -92,7 +116,12 @@ func (p *mockOIDCProvider) handleDiscovery(w http.ResponseWriter, _ *http.Reques
 		"id_token_signing_alg_values_supported": []string{"RS256"},
 		"code_challenge_methods_supported":      []string{"S256"},
 		"scopes_supported":                      []string{"openid", "profile", "offline_access"},
-	})
+	}
+	if !omitIntrospect {
+		doc["introspection_endpoint"] = p.Server.URL + "/introspect"
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(doc)
 }
 
 func (p *mockOIDCProvider) handleJWKS(w http.ResponseWriter, _ *http.Request) {
@@ -203,6 +232,43 @@ func (p *mockOIDCProvider) handleRevoke(w http.ResponseWriter, r *http.Request) 
 	p.revokedTokens = append(p.revokedTokens, token)
 	p.mu.Unlock()
 	w.WriteHeader(http.StatusOK)
+}
+
+func (p *mockOIDCProvider) handleIntrospect(w http.ResponseWriter, r *http.Request) {
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, "bad form", http.StatusBadRequest)
+		return
+	}
+	user, pass, ok := r.BasicAuth()
+	token := r.Form.Get("token")
+
+	p.mu.Lock()
+	p.introspectCalls++
+	p.lastIntrospectBasicUser = user
+	p.lastIntrospectBasicPass = pass
+	p.lastIntrospectBasicOK = ok
+	status := p.introspectStatus
+	rawBody := p.introspectRawBody
+	entry, found := p.introspectionTokens[token]
+	p.mu.Unlock()
+
+	if status != 0 {
+		w.WriteHeader(status)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if rawBody != "" {
+		_, _ = w.Write([]byte(rawBody))
+		return
+	}
+	if !found || !entry.Active {
+		_ = json.NewEncoder(w).Encode(map[string]any{"active": false})
+		return
+	}
+	_ = json.NewEncoder(w).Encode(map[string]any{
+		"active":    true,
+		"client_id": entry.ClientID,
+	})
 }
 
 func (p *mockOIDCProvider) signIDToken(sub, nonce string) string {

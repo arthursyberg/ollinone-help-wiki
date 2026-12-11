@@ -59,12 +59,13 @@ func rewriteLinkDestination(dest []byte) []byte {
 
 // HelpPage represents a single parsed and rendered Help Page.
 type HelpPage struct {
-	Slug    string
-	Title   string
-	Group   string
-	Order   int
-	Release string
-	HTML    template.HTML
+	Slug     string
+	Title    string
+	Group    string
+	Order    int
+	Release  string
+	Markdown string
+	HTML     template.HTML
 }
 
 // Group holds an ordered list of Help Pages sharing the same group label.
@@ -137,6 +138,15 @@ func (l *Library) Groups() []Group {
 	return l.groups
 }
 
+// Pages returns all Help Pages in deterministic group and page order.
+func (l *Library) Pages() []HelpPage {
+	pages := make([]HelpPage, 0, len(l.bySlug))
+	for _, g := range l.groups {
+		pages = append(pages, g.Pages...)
+	}
+	return pages
+}
+
 type frontmatter struct {
 	Title   string `yaml:"title"`
 	Group   string `yaml:"group"`
@@ -165,12 +175,13 @@ func ParsePage(slug string, src []byte) (HelpPage, error) {
 	}
 
 	return HelpPage{
-		Slug:    slug,
-		Title:   fm.Title,
-		Group:   fm.Group,
-		Order:   fm.Order,
-		Release: fm.Release,
-		HTML:    template.HTML(buf.String()),
+		Slug:     slug,
+		Title:    fm.Title,
+		Group:    fm.Group,
+		Order:    fm.Order,
+		Release:  fm.Release,
+		Markdown: string(body),
+		HTML:     template.HTML(buf.String()),
 	}, nil
 }
 

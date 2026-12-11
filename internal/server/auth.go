@@ -28,10 +28,14 @@ const (
 	authCookieName    = "__Host-helpwiki_auth"
 	sessionCookieName = "__Host-helpwiki_session"
 
+	sisterAppClientID = "phone:fyi.ollinone.helpwiki"
+
 	authCookieTTL      = 10 * time.Minute
 	sessionTokenWindow = 15 * time.Minute
 	sessionCookieTTL   = 30 * 24 * time.Hour
 )
+
+var defaultHTTPClient = &http.Client{Timeout: 10 * time.Second}
 
 type nonceContextKey struct{}
 
@@ -69,8 +73,9 @@ type authManager struct {
 	authCodec    *cookieCodec
 	now          func() time.Time
 
-	mu  sync.Mutex
-	rps map[string]rp.RelyingParty
+	mu                    sync.Mutex
+	rps                   map[string]rp.RelyingParty
+	introspectionEndpoint string
 }
 
 func newAuthManager(cfg Config) *authManager {
@@ -141,6 +146,105 @@ func (m *authManager) getRP(ctx context.Context, redirectURI string) (rp.Relying
 	}
 	m.rps[redirectURI] = created
 	return created, nil
+}
+
+func (m *authManager) httpClient() *http.Client {
+	if m.cfg.HTTPClient != nil {
+		return m.cfg.HTTPClient
+	}
+	return defaultHTTPClient
+}
+
+func (m *authManager) getIntrospectionEndpoint(ctx context.Context) (string, error) {
+	if m.cfg.OIDCDiscoveryURL == "" {
+		return "", errors.New("OLLINONE_OIDC_DISCOVERY_URL is not configured")
+	}
+
+	m.mu.Lock()
+	if m.introspectionEndpoint != "" {
+		ep := m.introspectionEndpoint
+		m.mu.Unlock()
+		return ep, nil
+	}
+	m.mu.Unlock()
+
+	discoveryURL := strings.TrimRight(m.cfg.OIDCDiscoveryURL, "/") + "/.well-known/openid-configuration"
+	if strings.HasSuffix(m.cfg.OIDCDiscoveryURL, "/.well-known/openid-configuration") {
+		discoveryURL = m.cfg.OIDCDiscoveryURL
+	}
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, discoveryURL, nil)
+	if err != nil {
+		return "", err
+	}
+	resp, err := m.httpClient().Do(req)
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return "", errors.New("oidc discovery returned non-200 status")
+	}
+
+	var doc struct {
+		IntrospectionEndpoint string `json:"introspection_endpoint"`
+	}
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&doc); err != nil {
+		return "", err
+	}
+	if doc.IntrospectionEndpoint == "" {
+		return "", errors.New("oidc discovery missing introspection_endpoint")
+	}
+
+	m.mu.Lock()
+	m.introspectionEndpoint = doc.IntrospectionEndpoint
+	m.mu.Unlock()
+	return doc.IntrospectionEndpoint, nil
+}
+
+func (m *authManager) introspectSisterAppToken(ctx context.Context, token string) bool {
+	endpoint, err := m.getIntrospectionEndpoint(ctx)
+	if err != nil {
+		return false
+	}
+
+	form := url.Values{"token": {token}}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, strings.NewReader(form.Encode()))
+	if err != nil {
+		return false
+	}
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.SetBasicAuth(m.cfg.OIDCClientID, m.cfg.OIDCClientSecret)
+
+	resp, err := m.httpClient().Do(req)
+	if err != nil {
+		return false
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return false
+	}
+
+	var result struct {
+		Active   bool   `json:"active"`
+		ClientID string `json:"client_id"`
+	}
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&result); err != nil {
+		return false
+	}
+	return result.Active && result.ClientID == sisterAppClientID
+}
+
+func extractBearerToken(r *http.Request) (string, bool) {
+	scheme, rest, ok := strings.Cut(r.Header.Get("Authorization"), " ")
+	if !ok || !strings.EqualFold(scheme, "Bearer") {
+		return "", false
+	}
+	token := strings.TrimSpace(rest)
+	if token == "" {
+		return "", false
+	}
+	return token, true
 }
 
 func (m *authManager) handleLogin(w http.ResponseWriter, r *http.Request) {
