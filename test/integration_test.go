@@ -369,25 +369,25 @@ func TestDomainMoveUninstallReinstallAndUpgrade(t *testing.T) {
 	wantStatus(t, "bo opens Help Wiki before move", r, http.StatusOK)
 
 	// Move Hub to a new domain.
-	wantStatus(t, "start domain move",
-		admin.Post("/api/v1/tunnel/change", map[string]string{"domain": movedDomain}),
-		http.StatusAccepted)
-	var verifyURL string
+	startMove := admin.Post("/api/v1/tunnel/change", map[string]string{"domain": movedDomain})
+	wantStatus(t, "start domain move", startMove, http.StatusAccepted)
+	var started struct {
+		URL string `json:"url"`
+	}
+	startMove.JSON(t, &started)
 	eventually(t, time.Minute, "domain move waiting for verification", func() string {
 		st := admin.Get("/api/v1/tunnel/change")
 		wantStatus(t, "poll tunnel change", st, http.StatusOK)
 		var c struct {
 			State string `json:"state"`
-			URL   string `json:"url"`
 		}
 		st.JSON(t, &c)
 		if c.State == "verifying" {
-			verifyURL = c.URL
 			return ""
 		}
 		return "state=" + c.State
 	})
-	u, err := url.Parse(verifyURL)
+	u, err := url.Parse(started.URL)
 	if err != nil {
 		t.Fatal(err)
 	}
