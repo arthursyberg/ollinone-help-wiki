@@ -30,6 +30,7 @@ func newAppHandler() (http.Handler, error) {
 		OIDCClientSecret: os.Getenv("OLLINONE_OIDC_CLIENT_SECRET"),
 		OIDCRedirectURI:  os.Getenv("OLLINONE_OIDC_REDIRECT_URI"),
 		SessionKey:       os.Getenv("OLLINONE_SECRET_SESSION_KEY"),
+		NoticeKey:        os.Getenv("OLLINONE_NOTICE_KEY"),
 	}), nil
 }
 

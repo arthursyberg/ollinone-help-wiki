@@ -44,6 +44,7 @@ type Config struct {
 	OIDCClientSecret string
 	OIDCRedirectURI  string
 	SessionKey       string
+	NoticeKey        string
 	HTTPClient       *http.Client
 	Now              func() time.Time
 }

@@ -57,6 +57,7 @@ func New(lib *wiki.Library, cfg Config) http.Handler {
 			CSS: styleCSS,
 		})
 	})
+	mux.HandleFunc("POST /ollinone/notices", handleNotices(cfg))
 
 	mux.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {
 		if _, ok := auth.requireSession(w, r); !ok {
