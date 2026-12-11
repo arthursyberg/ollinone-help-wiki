@@ -1,0 +1,17 @@
+//go:build integration
+
+package integration
+
+import (
+	"os"
+	"testing"
+
+	"github.com/arthursyberg/OllinOne/test/integration/harness"
+)
+
+func TestMain(m *testing.M) {
+	code := m.Run()
+	harness.Cleanup()
+	cleanupHelpWikiRegistry()
+	os.Exit(code)
+}

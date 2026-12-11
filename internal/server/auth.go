@@ -30,10 +30,25 @@ const (
 
 	sisterAppClientID = "phone:fyi.ollinone.helpwiki"
 
-	authCookieTTL      = 10 * time.Minute
-	sessionTokenWindow = 15 * time.Minute
-	sessionCookieTTL   = 30 * 24 * time.Hour
+	authCookieTTL             = 10 * time.Minute
+	defaultSessionTokenWindow = 15 * time.Minute
+	sessionCookieTTL          = 30 * 24 * time.Hour
 )
+
+// sessionTokenWindowOverride can be set via -ldflags -X in integration test
+// builds to shorten the 15-minute token renewal window.
+var sessionTokenWindowOverride string
+
+func resolveSessionTokenWindow() time.Duration {
+	if sessionTokenWindowOverride == "" {
+		return defaultSessionTokenWindow
+	}
+	d, err := time.ParseDuration(sessionTokenWindowOverride)
+	if err != nil || d <= 0 {
+		return defaultSessionTokenWindow
+	}
+	return d
+}
 
 var defaultHTTPClient = &http.Client{Timeout: 10 * time.Second}
 
@@ -72,6 +87,7 @@ type authManager struct {
 	sessionCodec *cookieCodec
 	authCodec    *cookieCodec
 	now          func() time.Time
+	tokenWindow  time.Duration
 
 	mu                    sync.Mutex
 	rps                   map[string]rp.RelyingParty
@@ -89,6 +105,7 @@ func newAuthManager(cfg Config) *authManager {
 		sessionCodec: newCookieCodec(secret, "help-wiki-session-v1"),
 		authCodec:    newCookieCodec(secret, "help-wiki-auth-state-v1"),
 		now:          nowFn,
+		tokenWindow:  resolveSessionTokenWindow(),
 		rps:          make(map[string]rp.RelyingParty),
 	}
 }
@@ -354,7 +371,7 @@ func (m *authManager) handleCallback(w http.ResponseWriter, r *http.Request) {
 	sess := sessionData{
 		Subject:      tokens.IDTokenClaims.Subject,
 		RefreshToken: tokens.RefreshToken,
-		ExpiresAt:    m.now().Add(sessionTokenWindow).Unix(),
+		ExpiresAt:    m.now().Add(m.tokenWindow).Unix(),
 	}
 	if err := m.writeSessionCookie(w, sess); err != nil {
 		http.Error(w, "internal error", http.StatusInternalServerError)
@@ -433,7 +450,7 @@ func (m *authManager) refreshSession(r *http.Request, sess sessionData) (session
 	if tokens.IDTokenClaims != nil && tokens.IDTokenClaims.Subject != "" {
 		sess.Subject = tokens.IDTokenClaims.Subject
 	}
-	sess.ExpiresAt = m.now().Add(sessionTokenWindow).Unix()
+	sess.ExpiresAt = m.now().Add(m.tokenWindow).Unix()
 	return sess, true
 }
 

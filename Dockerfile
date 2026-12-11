@@ -3,7 +3,8 @@ WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
-RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /help-wiki .
+ARG GO_LDFLAGS=""
+RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w ${GO_LDFLAGS}" -o /help-wiki .
 
 FROM scratch
 COPY --from=builder /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
