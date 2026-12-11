@@ -114,6 +114,10 @@ jobs:
 
       - name: Verify live store links
         run: |
+          if ! grep -q '^sisterApp:' dist/package/ollinone.yaml; then
+            echo "No Sister App declared: no store links to check."
+            exit 0
+          fi
           app_store="$(sed -n 's/^[[:space:]]*appStore:[[:space:]]*//p' dist/package/ollinone.yaml | head -n1 | tr -d "\"'")"
           play_store="$(sed -n 's/^[[:space:]]*playStore:[[:space:]]*//p' dist/package/ollinone.yaml | head -n1 | tr -d "\"'")"
           test -n "$app_store"

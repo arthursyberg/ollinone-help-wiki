@@ -1,6 +1,6 @@
 # Pre-Release Verification Checklist
 
-Run this manual check before tagging a release. It requires a real **Hub** with a real **Tunnel**, a test **Source**, a real iPhone, and a real Android device.
+Run this manual check before tagging a release. It requires a real **Hub** with a real **Tunnel**, and a test **Source**. Sections 2 to 4 also need a real iPhone and a real Android device: skip them until the version that adds the **Sister App** to the manifest.
 
 ## Prerequisites
 

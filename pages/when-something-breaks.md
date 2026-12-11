@@ -9,6 +9,8 @@ release: 0.1.1
 
 This page covers how to read **Alerts**, fix a broken **Tunnel** while the Hub is unreachable, and recover from a failed machine.
 
+The Help Wiki runs on your Hub, so you cannot open it while the Hub is unreachable. Print this page now and keep it with [The Recovery Kit](the-recovery-kit.md).
+
 ## Alerts
 
 Open **Alerts** in the Hub to see active problems—such as an App failing its health check, a nearly full disk, or a failed **Test Restore**. Alerts stay on the **Alerts** screen until the problem is resolved. The Hub sends no email.

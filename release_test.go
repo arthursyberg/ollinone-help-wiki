@@ -42,7 +42,7 @@ func TestReleaseWorkflowsValidYAML(t *testing.T) {
 	}
 }
 
-func TestPackageManifestHasImagePlaceholderAndStoreLinks(t *testing.T) {
+func TestPackageManifestHasImagePlaceholderAndNoSisterApp(t *testing.T) {
 	data, err := os.ReadFile("package/ollinone.yaml")
 	if err != nil {
 		t.Fatalf("read package/ollinone.yaml: %v", err)
@@ -55,13 +55,7 @@ func TestPackageManifestHasImagePlaceholderAndStoreLinks(t *testing.T) {
 			Name  string `yaml:"name"`
 			Image string `yaml:"image"`
 		} `yaml:"images"`
-		SisterApp struct {
-			ID     string `yaml:"id"`
-			Stores struct {
-				AppStore  string `yaml:"appStore"`
-				PlayStore string `yaml:"playStore"`
-			} `yaml:"stores"`
-		} `yaml:"sisterApp"`
+		SisterApp any `yaml:"sisterApp"`
 	}
 	if err := yaml.Unmarshal(data, &manifest); err != nil {
 		t.Fatalf("parse package/ollinone.yaml: %v", err)
@@ -73,11 +67,10 @@ func TestPackageManifestHasImagePlaceholderAndStoreLinks(t *testing.T) {
 	if len(manifest.Images) == 0 || !strings.Contains(manifest.Images[0].Image, "{{IMAGE}}") {
 		t.Errorf("images[0].image must contain {{IMAGE}} placeholder")
 	}
-	if manifest.SisterApp.ID != "fyi.ollinone.helpwiki.mobile" {
-		t.Errorf("sisterApp.id = %q, want fyi.ollinone.helpwiki.mobile", manifest.SisterApp.ID)
-	}
-	if manifest.SisterApp.Stores.AppStore == "" || manifest.SisterApp.Stores.PlayStore == "" {
-		t.Errorf("sisterApp.stores must define both appStore and playStore URLs")
+	// The Sister App comes in a later version: declaring it before both stores
+	// list it would send Users to links that do not work.
+	if manifest.SisterApp != nil {
+		t.Errorf("sisterApp = %v, want none until both stores list the Sister App", manifest.SisterApp)
 	}
 }
 
