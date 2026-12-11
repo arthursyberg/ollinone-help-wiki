@@ -83,3 +83,29 @@ jobs:
       - name: Stop throwaway registry
         if: always()
         run: docker rm -f -v helpwiki-ci-registry || true
+
+  phone-test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: phone
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: phone/package-lock.json
+
+      - name: Install Sister App dependencies
+        run: npm ci
+
+      - name: Run Sister App tests
+        run: npm test
+
+      - name: Run Sister App lint
+        run: npm run lint
+
+      - name: Run Sister App typecheck
+        run: npx tsc --noEmit
