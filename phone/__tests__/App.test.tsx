@@ -6,8 +6,10 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
-import {authorize, revoke} from 'react-native-app-auth';
+import {authorize, refresh, revoke} from 'react-native-app-auth';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Keychain from 'react-native-keychain';
+import {SAVED_COPY_STORAGE_KEY} from '../src/savedCopy';
 import App from '../App';
 
 let capturedOnObjectsScanned:
@@ -16,6 +18,7 @@ let capturedOnObjectsScanned:
 
 jest.mock('react-native-app-auth', () => ({
   authorize: jest.fn(),
+  refresh: jest.fn(),
   revoke: jest.fn(),
 }));
 
@@ -56,17 +59,32 @@ jest.mock('react-native-vision-camera', () => {
   };
 });
 
-jest.mock('@react-native-async-storage/async-storage', () => ({
-  getItem: jest.fn(async () => null),
-  setItem: jest.fn(async () => undefined),
-  removeItem: jest.fn(async () => undefined),
-}));
+jest.mock('@react-native-async-storage/async-storage', () => {
+  const store = new Map<string, string>();
+  return {
+    getItem: jest.fn(async (key: string) => store.get(key) ?? null),
+    setItem: jest.fn(async (key: string, value: string) => {
+      store.set(key, value);
+    }),
+    removeItem: jest.fn(async (key: string) => {
+      store.delete(key);
+    }),
+    __clear: () => store.clear(),
+  };
+});
 
 describe('Sister App state machine and screens', () => {
+  const originalFetch = globalThis.fetch;
+
   beforeEach(async () => {
     jest.clearAllMocks();
     capturedOnObjectsScanned = null;
+    (AsyncStorage as unknown as {__clear: () => void}).__clear();
     await Keychain.resetGenericPassword();
+  });
+
+  afterEach(() => {
+    globalThis.fetch = originalFetch;
   });
 
   it('shows Setup on first launch, normalizes manual Hub entry, and completes OIDC sign-in', async () => {
@@ -177,5 +195,215 @@ describe('Sister App state machine and screens', () => {
         expect(parsed.refreshToken).toBeUndefined();
       }
     });
+  });
+
+  it('syncs grouped Help Pages on open, renders Markdown with Checked Release, and navigates <slug>.md links in-app', async () => {
+    await Keychain.setGenericPassword(
+      'fyi.ollinone.helpwiki.mobile',
+      JSON.stringify({
+        hubUrl: 'https://hub.example.com',
+        appId: 'fyi.ollinone.helpwiki',
+        appUrl: 'https://help.hub.example.com',
+        refreshToken: 'refresh-existing',
+      }),
+    );
+
+    (refresh as jest.Mock).mockResolvedValueOnce({
+      accessToken: 'access-2',
+      refreshToken: 'refresh-2',
+    });
+
+    globalThis.fetch = jest.fn(async () => ({
+      ok: true,
+      status: 200,
+      headers: {get: () => '"etag-1"'},
+      text: async () =>
+        JSON.stringify({
+          pages: [
+            {
+              slug: 'signing-in',
+              title: 'Signing in',
+              group: 'For everyone',
+              order: 1,
+              release: '2026.12.0',
+              markdown:
+                '# Signing in\n\nSee [Your security](your-security.md) for 2FA.',
+            },
+            {
+              slug: 'your-security',
+              title: 'Your security',
+              group: 'For everyone',
+              order: 2,
+              release: '2026.12.0',
+              markdown: '# Your security\n\nKeep your Recovery Kit safe.',
+            },
+            {
+              slug: 'when-something-breaks',
+              title: 'When something breaks',
+              group: 'For Admins',
+              order: 8,
+              release: '2026.12.0',
+              markdown: '# When something breaks\n\nCheck the Tunnel.',
+            },
+          ],
+        }),
+    })) as unknown as typeof fetch;
+
+    await render(<App allowInsecureHttp={false} />);
+
+    await screen.findByText('For everyone');
+    expect(screen.getByText('For Admins')).toBeTruthy();
+
+    await fireEvent.press(screen.getByRole('button', {name: 'Signing in'}));
+
+    await screen.findByText(/Checked Release: 2026\.12\.0/);
+    expect(screen.getByRole('link', {name: 'Your security'})).toBeTruthy();
+
+    await fireEvent.press(screen.getByRole('link', {name: 'Your security'}));
+    await screen.findByText(/Keep your Recovery Kit safe\./);
+  });
+
+  it('shows offline banner with saved date and keeps refresh token when network fails', async () => {
+    await Keychain.setGenericPassword(
+      'fyi.ollinone.helpwiki.mobile',
+      JSON.stringify({
+        hubUrl: 'https://hub.example.com',
+        appId: 'fyi.ollinone.helpwiki',
+        refreshToken: 'refresh-existing',
+      }),
+    );
+
+    await AsyncStorage.setItem(
+      SAVED_COPY_STORAGE_KEY,
+      JSON.stringify({
+        pages: [
+          {
+            slug: 'when-something-breaks',
+            title: 'When something breaks',
+            group: 'For Admins',
+            order: 8,
+            release: '2026.12.0',
+            markdown: '# When something breaks\n\nRead this offline.',
+          },
+        ],
+        etag: '"etag-1"',
+        savedAt: '2026-12-10T12:00:00.000Z',
+      }),
+    );
+
+    (refresh as jest.Mock).mockRejectedValueOnce(
+      new Error('Network request failed'),
+    );
+
+    await render(<App allowInsecureHttp={false} />);
+
+    await screen.findByText(/Could not reach your Hub/i);
+    expect(screen.getByText(/Saved Copy from/i)).toBeTruthy();
+
+    await fireEvent.press(
+      screen.getByRole('button', {name: 'When something breaks'}),
+    );
+    await screen.findByText(/Read this offline\./);
+
+    const creds = await Keychain.getGenericPassword();
+    expect(creds).toBeTruthy();
+    if (creds) {
+      expect(JSON.parse(creds.password).refreshToken).toBe('refresh-existing');
+    }
+  });
+
+  it('prompts to sign in again on explicit auth refusal while still allowing reading the Saved Copy', async () => {
+    await Keychain.setGenericPassword(
+      'fyi.ollinone.helpwiki.mobile',
+      JSON.stringify({
+        hubUrl: 'https://hub.example.com',
+        appId: 'fyi.ollinone.helpwiki',
+        refreshToken: 'refresh-existing',
+      }),
+    );
+
+    await AsyncStorage.setItem(
+      SAVED_COPY_STORAGE_KEY,
+      JSON.stringify({
+        pages: [
+          {
+            slug: 'signing-in',
+            title: 'Signing in',
+            group: 'For everyone',
+            order: 1,
+            release: '2026.12.0',
+            markdown: '# Signing in\n\nSaved offline text.',
+          },
+        ],
+        etag: '"etag-1"',
+        savedAt: '2026-12-10T12:00:00.000Z',
+      }),
+    );
+
+    (refresh as jest.Mock).mockRejectedValueOnce(
+      Object.assign(new Error('invalid_grant: phone disconnected'), {
+        code: 'invalid_grant',
+      }),
+    );
+
+    await render(<App allowInsecureHttp={false} />);
+
+    await screen.findByText(/phone was disconnected/i);
+    expect(screen.getByRole('button', {name: 'Sign in again'})).toBeTruthy();
+
+    await fireEvent.press(screen.getByRole('button', {name: 'Signing in'}));
+    await screen.findByText(/Saved offline text\./);
+
+    await fireEvent.press(screen.getByRole('button', {name: 'Contents'}));
+    await fireEvent.press(
+      screen.getByRole('button', {name: 'Sign in again'}),
+    );
+
+    await screen.findByRole('button', {name: 'Sign in'});
+    expect(screen.getByText('https://hub.example.com')).toBeTruthy();
+  });
+
+  it('keeps Saved Copy in AsyncStorage after signing out from Settings', async () => {
+    await Keychain.setGenericPassword(
+      'fyi.ollinone.helpwiki.mobile',
+      JSON.stringify({
+        hubUrl: 'https://hub.example.com',
+        appId: 'fyi.ollinone.helpwiki',
+        refreshToken: 'refresh-existing',
+      }),
+    );
+
+    await AsyncStorage.setItem(
+      SAVED_COPY_STORAGE_KEY,
+      JSON.stringify({
+        pages: [
+          {
+            slug: 'signing-in',
+            title: 'Signing in',
+            group: 'For everyone',
+            order: 1,
+            release: '2026.12.0',
+            markdown: '# Signing in\n\nSaved offline text.',
+          },
+        ],
+        etag: '"etag-1"',
+        savedAt: '2026-12-10T12:00:00.000Z',
+      }),
+    );
+
+    (refresh as jest.Mock).mockRejectedValueOnce(
+      new Error('Network request failed'),
+    );
+    (revoke as jest.Mock).mockResolvedValueOnce(undefined);
+
+    await render(<App allowInsecureHttp={false} />);
+    await screen.findByText('Signing in');
+
+    await fireEvent.press(screen.getByRole('button', {name: 'Settings'}));
+    await screen.findByText('1 Help Page saved');
+    await fireEvent.press(screen.getByRole('button', {name: 'Sign out'}));
+
+    await screen.findByRole('button', {name: 'Sign in'});
+    expect(await AsyncStorage.getItem(SAVED_COPY_STORAGE_KEY)).not.toBeNull();
   });
 });

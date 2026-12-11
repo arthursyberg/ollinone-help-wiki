@@ -1,6 +1,20 @@
-import {StyleSheet} from 'react-native';
+import {StyleSheet, useColorScheme} from 'react-native';
 
-export const colors = {
+export interface ThemeColors {
+  background: string;
+  surface: string;
+  border: string;
+  text: string;
+  mutedText: string;
+  primary: string;
+  primaryText: string;
+  danger: string;
+  warningBg: string;
+  warningText: string;
+  codeBg: string;
+}
+
+export const lightColors: ThemeColors = {
   background: '#ffffff',
   surface: '#f5f5f5',
   border: '#d4d4d4',
@@ -9,7 +23,30 @@ export const colors = {
   primary: '#1d4ed8',
   primaryText: '#ffffff',
   danger: '#b91c1c',
+  warningBg: '#fef3c7',
+  warningText: '#92400e',
+  codeBg: '#f3f4f6',
 };
+
+export const darkColors: ThemeColors = {
+  background: '#171717',
+  surface: '#262626',
+  border: '#404040',
+  text: '#f5f5f5',
+  mutedText: '#a3a3a3',
+  primary: '#60a5fa',
+  primaryText: '#0a0a0a',
+  danger: '#f87171',
+  warningBg: '#451a03',
+  warningText: '#fcd34d',
+  codeBg: '#262626',
+};
+
+export const colors = lightColors;
+
+export function useThemeColors(): ThemeColors {
+  return useColorScheme() === 'dark' ? darkColors : lightColors;
+}
 
 export const sharedStyles = StyleSheet.create({
   container: {

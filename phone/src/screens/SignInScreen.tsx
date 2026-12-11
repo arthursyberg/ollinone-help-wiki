@@ -6,12 +6,14 @@ import {colors, sharedStyles} from '../theme';
 
 export interface SignInScreenProps {
   hubUrl: string;
+  notice?: string | null;
   onSignedIn: (session: SisterSession) => void;
   onChangeHub: () => void;
 }
 
 export function SignInScreen({
   hubUrl,
+  notice,
   onSignedIn,
   onChangeHub,
 }: SignInScreenProps) {
@@ -42,6 +44,12 @@ export function SignInScreen({
         <Text style={sharedStyles.body}>Hub</Text>
         <Text>{hubUrl}</Text>
       </View>
+
+      {notice && !error ? (
+        <Text accessibilityRole="alert" style={sharedStyles.errorText}>
+          {notice}
+        </Text>
+      ) : null}
 
       {error ? (
         <Text accessibilityRole="alert" style={sharedStyles.errorText}>
