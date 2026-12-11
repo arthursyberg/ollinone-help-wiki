@@ -316,10 +316,6 @@ func TestTokenRenewalKeepsUserSignedInAndLogoutSignsOut(t *testing.T) {
 	r, _ := continueToHelp(t, bo, req)
 	wantStatus(t, "bo opens Help Wiki", r, http.StatusOK)
 
-	helpParsed, _ := url.Parse(helpURL)
-	preLogoutCookies := bo.Cookies()
-	_ = helpParsed
-
 	// Wait past the token window so requireSession exercises refresh_token renewal.
 	time.Sleep(tokenWaitTime)
 	renewed := bo.DoURL(http.MethodGet, helpURL+"/the-recovery-kit", nil)
@@ -332,7 +328,7 @@ func TestTokenRenewalKeepsUserSignedInAndLogoutSignsOut(t *testing.T) {
 	time.Sleep(tokenWaitTime)
 	stillIn := bo.DoURL(http.MethodGet, helpURL+"/signing-in", nil)
 	wantStatus(t, "second renewal", stillIn, http.StatusOK)
-	preLogoutCookies = stillIn.Cookies()
+	preLogoutCookies := stillIn.Cookies()
 
 	// POST /logout revokes the refresh token and clears the session cookie.
 	logout := bo.DoURL(http.MethodPost, helpURL+"/logout", nil)
