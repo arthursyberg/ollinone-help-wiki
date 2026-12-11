@@ -190,7 +190,8 @@ func publishToSource(t testing.TB, source string, edit func(manifest string) str
 
 	for _, args := range [][]string{
 		{"-C", dir, "add", "-A"},
-		{"-C", dir, "-c", "user.name=Help Wiki Tests", "-c", "user.email=tests@ollinone.invalid", "commit", "--allow-empty", "-m", "Publish Help Wiki"},
+		// No background maintenance: its lock file comes and goes under the walk below.
+		{"-C", dir, "-c", "maintenance.auto=false", "-c", "gc.auto=0", "-c", "user.name=Help Wiki Tests", "-c", "user.email=tests@ollinone.invalid", "commit", "--allow-empty", "-m", "Publish Help Wiki"},
 	} {
 		if out, err := exec.Command("git", args...).CombinedOutput(); err != nil {
 			t.Fatalf("git %v: %v\n%s", args, err, out)
