@@ -30,9 +30,3 @@ oidc:
 
 notices:
   endpoint: /ollinone/notices
-
-sisterApp:
-  id: fyi.ollinone.helpwiki.mobile
-  stores:
-    appStore: https://apps.apple.com/app/id0000000000
-    playStore: https://play.google.com/store/apps/details?id=fyi.ollinone.helpwiki.mobile

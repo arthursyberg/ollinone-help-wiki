@@ -8,7 +8,7 @@ Draft, 2026-12-10. Nothing has been built yet. Vocabulary follows OllinOne's [`G
 |---|---|
 | First pages | For Users, for Admins and for App Authors |
 | Editing | Read-only. Pages ship inside the App, which stores nothing about anyone |
-| Sister App | Included in the first version, for iPhone and Android, from one React Native codebase |
+| Sister App | For iPhone and Android, from one React Native codebase. Changed 2026-12-11: 1.0.0 is for browsers only, and the manifest declares the Sister App in an update once both stores list it |
 | Phone sign-in | The QR code only sets up the Hub's address. The User then signs in as usual, with password and two-factor code. **Needs a [change to the Hub](#the-hub-change-this-needs) first** |
 | Staying signed in | No one-hour limit. A User stays signed in as long as they open the App at least once every 30 days |
 | Repo | `arthursyberg/ollinone-help-wiki`, public from the start |

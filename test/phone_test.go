@@ -19,6 +19,17 @@ import (
 // Sister App's own copy is OIDC_REDIRECT_URI in phone/src/auth.ts.
 const phoneReturn = "fyi.ollinone.helpwiki.mobile:/signed-in"
 
+// withSisterApp declares the Sister App, which the published manifest leaves
+// out until both stores list it.
+func withSisterApp(manifest string) string {
+	return manifest + `
+sisterApp:
+  id: fyi.ollinone.helpwiki.mobile
+  stores:
+    playStore: https://play.google.com/store/apps/details?id=fyi.ollinone.helpwiki.mobile
+`
+}
+
 // phone is a scripted stand-in for the Sister App once it is signed in.
 type phone struct {
 	http        *harness.Client

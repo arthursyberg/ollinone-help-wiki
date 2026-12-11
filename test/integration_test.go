@@ -109,7 +109,7 @@ func TestSignInFlowAndReturnToHandling(t *testing.T) {
 
 func TestUnauthenticatedRequestsRefuseContent(t *testing.T) {
 	t.Parallel()
-	source := customSource(t, nil)
+	source := customSource(t, withSisterApp)
 	hub := harness.Start(t, harness.WithCommunitySource(source))
 	admin := setUpAdmin(t, hub, "ana").client
 	installHelpWiki(t, admin)
