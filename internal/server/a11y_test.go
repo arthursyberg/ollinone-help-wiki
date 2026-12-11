@@ -113,9 +113,11 @@ func checkLinksHaveAccessibleText(t *testing.T, path, html string) {
 }
 
 func TestAccessibility_LightAndDarkModeContrast(t *testing.T) {
-	h := newTestHandler(t)
+	h, sessCookie := newAuthenticatedTestServer(t)
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req.AddCookie(sessCookie)
 	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
+	h.ServeHTTP(rec, req)
 	html := rec.Body.String()
 
 	if !strings.Contains(html, "color-scheme: light dark;") {

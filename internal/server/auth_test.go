@@ -23,6 +23,8 @@ order: 1
 release: 2026.12.0
 ---
 
+# Signing in
+
 Use your password. See [Your security](your-security.md) or [OllinOne](https://github.com/arthursyberg/OllinOne).
 `)},
 		"your-security.md": &fstest.MapFile{Data: []byte(`---
@@ -31,6 +33,8 @@ group: For everyone
 order: 2
 release: 2026.12.0
 ---
+
+# Your security
 
 Turn on two-factor sign-in.
 `)},
