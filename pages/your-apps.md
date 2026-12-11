@@ -2,7 +2,7 @@
 title: Your Apps
 group: For everyone
 order: 2
-release: 2026.12.0
+release: 0.1.1
 ---
 
 # Your Apps

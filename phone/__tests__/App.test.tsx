@@ -10,6 +10,7 @@ import {authorize, refresh, revoke} from 'react-native-app-auth';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Keychain from 'react-native-keychain';
 import {SAVED_COPY_STORAGE_KEY} from '../src/savedCopy';
+import {idTokenWith} from '../testing/idToken';
 import App from '../App';
 
 let capturedOnObjectsScanned:
@@ -91,6 +92,7 @@ describe('Sister App state machine and screens', () => {
     (authorize as jest.Mock).mockResolvedValueOnce({
       accessToken: 'access-1',
       refreshToken: 'refresh-1',
+      idToken: idTokenWith({app_url: 'https://help.example.com'}),
     });
 
     await render(<App allowInsecureHttp={false} />);
@@ -105,9 +107,9 @@ describe('Sister App state machine and screens', () => {
     await screen.findByText('Your Saved Copy of Help Pages will appear here.');
     expect(authorize).toHaveBeenCalledWith(
       expect.objectContaining({
-        issuer: 'https://hub.example.com',
+        issuer: 'https://hub.example.com/oidc',
         clientId: 'phone:fyi.ollinone.helpwiki',
-        redirectUrl: 'fyi.ollinone.helpwiki.mobile://auth/callback',
+        redirectUrl: 'fyi.ollinone.helpwiki.mobile:/signed-in',
         usePKCE: true,
       }),
     );
@@ -203,7 +205,7 @@ describe('Sister App state machine and screens', () => {
       JSON.stringify({
         hubUrl: 'https://hub.example.com',
         appId: 'fyi.ollinone.helpwiki',
-        appUrl: 'https://help.hub.example.com',
+        appUrl: 'https://help.example.com',
         refreshToken: 'refresh-existing',
       }),
     );

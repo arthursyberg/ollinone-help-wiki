@@ -98,9 +98,9 @@ jobs:
           done
 
           if [ -n "$prev_dir" ]; then
-            go run github.com/arthursyberg/OllinOne/cmd/ollinone-package-check@20ccc5e7323c -previous "$prev_dir" dist/package
+            go run github.com/arthursyberg/OllinOne/cmd/ollinone-package-check@639c5569387b -previous "$prev_dir" dist/package
           else
-            go run github.com/arthursyberg/OllinOne/cmd/ollinone-package-check@20ccc5e7323c dist/package
+            go run github.com/arthursyberg/OllinOne/cmd/ollinone-package-check@639c5569387b dist/package
           fi
 
       - name: Verify unauthenticated image pull

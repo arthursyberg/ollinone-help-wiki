@@ -2,23 +2,25 @@
 title: Your security
 group: For everyone
 order: 3
-release: 2026.12.0
+release: 0.1.1
 ---
 
 # Your security
 
-Manage your sign-in details from your **Security** screen in the Hub.
+Manage how you sign in, and where, on the Hub's **Password and sign-in** screen. Open it from your initial at the top of the Hub.
 
 ## Change your password
 
-Open **Security** in the Hub and choose **Change password**. Enter your current password and your new password twice.
+Under **Change your password**, enter your current password and the new one, then choose **Change password**. This signs you out of every other browser. Connected phones stay connected.
 
 ## Two-factor sign-in
 
-Every User signs in with an authenticator app as well as a password. If you need to move your two-factor setup to a new authenticator app, open **Security** and set up two-factor sign-in again.
+With two-factor sign-in on, signing in also takes a six-digit code from an authenticator app on your phone. Anyone can turn it on, and Admins must keep it on to manage the Hub.
 
 ## Where you are signed in
 
-The **Security** screen lists the browsers and **Sister Apps** currently signed in to your Hub. If you no longer use a browser or lost a device, sign it out from that list so it can no longer renew its session.
+The screen lists the browsers signed in to your Hub. Choose **Sign out** next to one you no longer use.
 
-Signing out a browser or phone from the Hub ends its access within 15 minutes. To connect a phone, see [Connecting a phone](connecting-a-phone.md).
+## Connected phones
+
+Phones signed in to a **Sister App** are listed separately. Choose **Disconnect** next to a phone you lost or no longer use, and its app is signed out at once. To connect one, see [Connecting a phone](connecting-a-phone.md).

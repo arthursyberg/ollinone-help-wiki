@@ -4,6 +4,7 @@ import * as Keychain from 'react-native-keychain';
 import {syncHelpPages} from '../src/pagesSync';
 import {loadSavedCopy, saveSavedCopy, type HelpPage} from '../src/savedCopy';
 import {loadSession, saveSession, type SisterSession} from '../src/storage';
+import {idTokenWith} from '../testing/idToken';
 
 jest.mock('react-native-app-auth', () => ({
   authorize: jest.fn(),
@@ -43,7 +44,7 @@ jest.mock('@react-native-async-storage/async-storage', () => {
 const baseSession: SisterSession = {
   hubUrl: 'https://hub.example.com',
   appId: 'fyi.ollinone.helpwiki',
-  appUrl: 'https://help.hub.example.com',
+  appUrl: 'https://help.example.com',
   refreshToken: 'refresh-1',
 };
 
@@ -75,6 +76,20 @@ describe('syncHelpPages', () => {
     globalThis.fetch = originalFetch;
   });
 
+  it('never sends the access token anywhere when the App address is unknown', async () => {
+    (refresh as jest.Mock).mockResolvedValueOnce({
+      accessToken: 'access-2',
+      refreshToken: 'refresh-2',
+    });
+    const fetchMock = jest.fn();
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    const result = await syncHelpPages({...baseSession, appUrl: undefined});
+
+    expect(result.status).toBe('offline');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it('refreshes token, persists rotated refreshToken, sends If-None-Match, and atomically updates Saved Copy on 200', async () => {
     await saveSavedCopy({
       pages: [existingPage],
@@ -85,9 +100,7 @@ describe('syncHelpPages', () => {
     (refresh as jest.Mock).mockResolvedValueOnce({
       accessToken: 'access-2',
       refreshToken: 'refresh-2',
-      additionalParameters: {
-        app_url: 'https://help.hub.example.com',
-      },
+      idToken: idTokenWith({app_url: 'https://wiki.example.com'}),
     });
 
     const fetchMock = jest.fn(async () => ({
@@ -105,13 +118,13 @@ describe('syncHelpPages', () => {
 
     expect(refresh).toHaveBeenCalledWith(
       expect.objectContaining({
-        issuer: 'https://hub.example.com',
+        issuer: 'https://hub.example.com/oidc',
         clientId: 'phone:fyi.ollinone.helpwiki',
       }),
       {refreshToken: 'refresh-1'},
     );
     expect(fetchMock).toHaveBeenCalledWith(
-      'https://help.hub.example.com/phone/pages',
+      'https://wiki.example.com/phone/pages',
       expect.objectContaining({
         headers: {
           Authorization: 'Bearer access-2',
