@@ -5,43 +5,25 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
-	"testing/fstest"
 
 	"github.com/arthursyberg/ollinone-help-wiki/internal/server"
-	"github.com/arthursyberg/ollinone-help-wiki/internal/wiki"
 )
 
-func newTestHandler(t *testing.T) http.Handler {
+func newAuthenticatedTestServer(t *testing.T) (http.Handler, *http.Cookie) {
 	t.Helper()
-	fsys := fstest.MapFS{
-		"signing-in.md": &fstest.MapFile{Data: []byte(`---
-title: Signing in
-group: For everyone
-order: 1
-release: 2026.12.0
----
-
-Use your password. See [Your security](your-security.md) or [OllinOne](https://github.com/arthursyberg/OllinOne).
-`)},
-		"your-security.md": &fstest.MapFile{Data: []byte(`---
-title: Your security
-group: For everyone
-order: 2
-release: 2026.12.0
----
-
-Turn on two-factor sign-in.
-`)},
-	}
-	lib, err := wiki.LoadPages(fsys)
-	if err != nil {
-		t.Fatalf("LoadPages: %v", err)
-	}
-	return server.New(lib)
+	provider := newMockOIDCProvider(t, "fyi.ollinone.helpwiki", "user-123")
+	h := server.New(testLibrary(t), server.Config{
+		OIDCDiscoveryURL: provider.Server.URL,
+		OIDCClientID:     "fyi.ollinone.helpwiki",
+		SessionKey:       "test-session-key",
+		HTTPClient:       provider.Server.Client(),
+	})
+	sessCookie := signInViaOIDC(t, h, provider, "/")
+	return h, sessCookie
 }
 
 func TestHealthz(t *testing.T) {
-	h := newTestHandler(t)
+	h := server.New(testLibrary(t), server.Config{SessionKey: "test-session-key"})
 	req := httptest.NewRequest(http.MethodGet, "/healthz", nil)
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
@@ -52,8 +34,9 @@ func TestHealthz(t *testing.T) {
 }
 
 func TestContentsPage(t *testing.T) {
-	h := newTestHandler(t)
+	h, sessCookie := newAuthenticatedTestServer(t)
 	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req.AddCookie(sessCookie)
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
 
@@ -75,8 +58,9 @@ func TestContentsPage(t *testing.T) {
 }
 
 func TestHelpPage(t *testing.T) {
-	h := newTestHandler(t)
+	h, sessCookie := newAuthenticatedTestServer(t)
 	req := httptest.NewRequest(http.MethodGet, "/signing-in", nil)
+	req.AddCookie(sessCookie)
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
 
@@ -103,9 +87,10 @@ func TestHelpPage(t *testing.T) {
 }
 
 func TestUnknownSlugReturns404(t *testing.T) {
-	h := newTestHandler(t)
+	h, sessCookie := newAuthenticatedTestServer(t)
 	for _, path := range []string{"/does-not-exist", "/nested/path"} {
 		req := httptest.NewRequest(http.MethodGet, path, nil)
+		req.AddCookie(sessCookie)
 		rec := httptest.NewRecorder()
 		h.ServeHTTP(rec, req)
 

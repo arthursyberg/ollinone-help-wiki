@@ -17,9 +17,9 @@ func TestEmbeddedPagesServeCorrectly(t *testing.T) {
 		code int
 	}{
 		{"/healthz", http.StatusOK},
-		{"/", http.StatusOK},
-		{"/signing-in", http.StatusOK},
-		{"/unknown-slug", http.StatusNotFound},
+		{"/", http.StatusFound},
+		{"/signing-in", http.StatusFound},
+		{"/unknown-slug", http.StatusFound},
 	} {
 		req := httptest.NewRequest(http.MethodGet, tc.path, nil)
 		rec := httptest.NewRecorder()

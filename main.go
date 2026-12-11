@@ -24,7 +24,13 @@ func newAppHandler() (http.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
-	return server.New(lib), nil
+	return server.New(lib, server.Config{
+		OIDCDiscoveryURL: os.Getenv("OLLINONE_OIDC_DISCOVERY_URL"),
+		OIDCClientID:     os.Getenv("OLLINONE_OIDC_CLIENT_ID"),
+		OIDCClientSecret: os.Getenv("OLLINONE_OIDC_CLIENT_SECRET"),
+		OIDCRedirectURI:  os.Getenv("OLLINONE_OIDC_REDIRECT_URI"),
+		SessionKey:       os.Getenv("OLLINONE_SECRET_SESSION_KEY"),
+	}), nil
 }
 
 func main() {
