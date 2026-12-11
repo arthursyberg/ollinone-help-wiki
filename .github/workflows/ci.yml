@@ -1,0 +1,111 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Run Go vet
+        run: go vet ./...
+
+      - name: Run Go tests
+        run: go test -race ./...
+
+      - name: Check App Package
+        run: |
+          tmp="$(mktemp -d)"
+          cp -R package/. "$tmp/"
+          sed -i 's|{{IMAGE}}|ghcr.io/arthursyberg/ollinone-help-wiki@sha256:0000000000000000000000000000000000000000000000000000000000000000|' "$tmp/ollinone.yaml"
+          go run github.com/arthursyberg/OllinOne/cmd/ollinone-package-check@20ccc5e7323c "$tmp"
+
+  integration:
+    name: Real-Hub integration tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: help-wiki
+
+      - uses: actions/checkout@v4
+        with:
+          repository: arthursyberg/OllinOne
+          ref: 20ccc5e7323c83fbc321d0a32b405fa432122087
+          path: ollinone
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: help-wiki/go.mod
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ollinone/web/package-lock.json
+
+      - name: Build OllinOne front end
+        working-directory: ollinone/web
+        run: npm ci && npm run build
+
+      - name: Start throwaway registry and push Help Wiki image
+        working-directory: help-wiki
+        run: |
+          docker run -d --name helpwiki-ci-registry -p 127.0.0.1::5000 registry:3
+          addr="$(docker port helpwiki-ci-registry 5000 | head -n1)"
+          tag="${addr}/ollinone-help-wiki:ci"
+          docker build \
+            --build-arg "GO_LDFLAGS=-X github.com/arthursyberg/ollinone-help-wiki/internal/server.sessionTokenWindowOverride=3s" \
+            -t "$tag" .
+          for _ in $(seq 1 30); do
+            if docker push "$tag"; then break; fi
+            sleep 1
+          done
+          digest_ref="$(docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$tag" | grep "^${addr}/ollinone-help-wiki@sha256:" | head -n1)"
+          test -n "$digest_ref"
+          echo "HELPWIKI_IMAGE=${digest_ref}" >> "$GITHUB_ENV"
+
+      - name: Point Go at checked-out OllinOne
+        run: go work init ./help-wiki ./ollinone
+
+      - name: Run real-Hub integration tests
+        working-directory: help-wiki
+        run: go test -tags=integration -timeout 30m -v ./test/...
+
+      - name: Stop throwaway registry
+        if: always()
+        run: docker rm -f -v helpwiki-ci-registry || true
+
+  phone-test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: phone
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: phone/package-lock.json
+
+      - name: Install Sister App dependencies
+        run: npm ci
+
+      - name: Run Sister App tests
+        run: npm test
+
+      - name: Run Sister App lint
+        run: npm run lint
+
+      - name: Run Sister App typecheck
+        run: npx tsc --noEmit

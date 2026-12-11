@@ -1,0 +1,83 @@
+name: Sister App Release Build
+
+on:
+  workflow_dispatch:
+
+jobs:
+  ios:
+    name: Build iOS Sister App
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: phone/package-lock.json
+
+      - name: Install JavaScript dependencies
+        working-directory: phone
+        run: npm ci
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          working-directory: phone
+          bundler-cache: true
+
+      - name: Install CocoaPods dependencies
+        working-directory: phone/ios
+        run: bundle exec pod install
+
+      - name: Archive iOS Release binary
+        working-directory: phone/ios
+        run: |
+          xcodebuild \
+            -workspace HelpWiki.xcworkspace \
+            -scheme HelpWiki \
+            -configuration Release \
+            -sdk iphoneos \
+            -archivePath "${RUNNER_TEMP}/HelpWiki.xcarchive" \
+            archive \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Upload iOS archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: sister-app-ios-xcarchive
+          path: ${{ runner.temp }}/HelpWiki.xcarchive
+
+  android:
+    name: Build Android Sister App
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: phone/package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install JavaScript dependencies
+        working-directory: phone
+        run: npm ci
+
+      - name: Build Android Release APK and AAB
+        working-directory: phone/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease bundleRelease
+
+      - name: Upload Android binaries
+        uses: actions/upload-artifact@v4
+        with:
+          name: sister-app-android-binaries
+          path: |
+            phone/android/app/build/outputs/apk/release/*.apk
+            phone/android/app/build/outputs/bundle/release/*.aab
