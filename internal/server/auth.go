@@ -58,6 +58,7 @@ var oidcScopes = []string{"openid", "profile", "offline_access"}
 
 // Config configures OIDC sign-in and stateless encrypted cookie sessions.
 type Config struct {
+	OIDCIssuer       string
 	OIDCDiscoveryURL string
 	OIDCClientID     string
 	OIDCClientSecret string
@@ -136,11 +137,15 @@ func (m *authManager) getRP(ctx context.Context, redirectURI string) (rp.Relying
 	}
 
 	var opts []rp.Option
-	issuer := strings.TrimRight(m.cfg.OIDCDiscoveryURL, "/")
-	if strings.HasSuffix(m.cfg.OIDCDiscoveryURL, "/.well-known/openid-configuration") {
-		issuer = strings.TrimSuffix(m.cfg.OIDCDiscoveryURL, "/.well-known/openid-configuration")
-		opts = append(opts, rp.WithCustomDiscoveryUrl(m.cfg.OIDCDiscoveryURL))
+	discoveryURL := strings.TrimRight(m.cfg.OIDCDiscoveryURL, "/")
+	if !strings.HasSuffix(discoveryURL, "/.well-known/openid-configuration") {
+		discoveryURL += "/.well-known/openid-configuration"
 	}
+	issuer := strings.TrimRight(m.cfg.OIDCIssuer, "/")
+	if issuer == "" {
+		issuer = strings.TrimSuffix(discoveryURL, "/.well-known/openid-configuration")
+	}
+	opts = append(opts, rp.WithCustomDiscoveryUrl(discoveryURL))
 	if m.cfg.HTTPClient != nil {
 		opts = append(opts, rp.WithHTTPClient(m.cfg.HTTPClient))
 	}
@@ -267,6 +272,7 @@ func extractBearerToken(r *http.Request) (string, bool) {
 func (m *authManager) handleLogin(w http.ResponseWriter, r *http.Request) {
 	rpClient, err := m.getRP(r.Context(), m.redirectURI(r))
 	if err != nil {
+		log.Printf("oidc rp init failed on /login: %v", err)
 		http.Error(w, "sign-in unavailable", http.StatusBadGateway)
 		return
 	}
@@ -345,6 +351,7 @@ func (m *authManager) handleCallback(w http.ResponseWriter, r *http.Request) {
 
 	rpClient, err := m.getRP(r.Context(), m.redirectURI(r))
 	if err != nil {
+		log.Printf("oidc rp init failed on /auth/callback: %v", err)
 		http.Error(w, "sign-in unavailable", http.StatusBadGateway)
 		return
 	}
